@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guaravidros OS — Gestão e Baixa de Ordens de Serviço</title>
+    <link rel="icon" type="image/jpeg" href="logo_guaravidros_Jm9Pnn (1)_2.jpg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass-header { background: rgba(15, 41, 66, 0.96); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast de feedback -->
+    <div id="toast" class="fixed bottom-5 right-5 z-[100] hidden transition-all duration-300">
+        <div id="toastInner" class="px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white bg-slate-900 flex items-center gap-2">
+            <span id="toastText"></span>
+        </div>
+    </div>
+
+    <!-- Tela de Login -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-[#0f2942] to-sky-900">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200/70">
+            <div class="p-6 pb-4 text-center bg-white border-b border-slate-100">
+                <img
+                    src="logo_guaravidros_Jm9Pnn (1)_2.jpg"
+                    data-fallbacks='["logo_guaravidros_Jm9Pnn (1).jpg","logo_guaravidros.jpg","logo.jpg"]'
+                    alt="Guaravidros — Envidraçamento de Varandas"
+                    onerror="handleLogoError(this)"
+                    class="h-24 mx-auto object-contain mb-2"
+                >
+                <p class="text-xs font-semibold uppercase tracking-widest text-sky-700">Controle de Ordens de Serviço</p>
+            </div>
+
+            <!-- Abas de Login -->
+            <div id="loginTabs" class="grid grid-cols-2 bg-slate-100 p-1 m-4 rounded-xl gap-1">
+                <button type="button" id="tabInstaller" onclick="switchLoginTab('installer')" class="py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all">
+                    Instalador
+                </button>
+                <button type="button" id="tabManager" onclick="switchLoginTab('manager')" class="py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                    Acesso Gestor
+                </button>
+            </div>
+
+            <!-- Form Instalador -->
+            <form id="installerLoginForm" onsubmit="handleInstallerLogin(event)" class="px-6 pb-6 space-y-4">
+                <div>
+                    <label for="loginInstallerSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Nome do Instalador
+                    </label>
+                    <select id="loginInstallerSelect" required class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <option value="">Carregando instaladores...</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="loginInstallerPin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        PIN de Acesso
+                    </label>
+                    <input type="password" id="loginInstallerPin" inputmode="numeric" maxlength="8" required placeholder="Digite seu PIN (padrão: 1234)" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <p id="installerLoginError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-lg shadow-sky-600/25 transition-all">
+                    Entrar na Minha Agenda
+                </button>
+            </form>
+
+            <!-- Form Gestor -->
+            <form id="managerLoginForm" onsubmit="handleManagerLogin(event)" class="hidden px-6 pb-6 space-y-4">
+                <div>
+                    <label for="loginManagerPassword" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Senha do Gestor
+                    </label>
+                    <input type="password" id="loginManagerPassword" required placeholder="Digite a senha do gestor" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <p id="managerLoginError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-lg transition-all">
+                    Acessar Painel do Gestor
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Aplicação Principal -->
+    <div id="appShell" class="hidden flex-1 flex flex-col">
+        <!-- Cabeçalho -->
+        <header class="glass-header text-white sticky top-0 z-40 shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white rounded-xl p-1.5 shadow-sm">
+                        <img
+                            src="logo_guaravidros_Jm9Pnn (1)_2.jpg"
+                            data-fallbacks='["logo_guaravidros_Jm9Pnn (1).jpg","logo_guaravidros.jpg","logo.jpg"]'
+                            alt="Guaravidros"
+                            onerror="handleLogoError(this)"
+                            class="h-9 w-auto object-contain"
+                        >
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold tracking-tight text-base">Guaravidros OS</span>
+                            <span id="roleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30"></span>
+                        </div>
+                        <p id="userSubtitle" class="text-xs text-slate-300"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div id="syncStatusPill" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="syncStatusText">Planilha Conectada</span>
+                    </div>
+                    <button type="button" onclick="manualSyncNow()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-all">
+                        Atualizar
+                    </button>
+                    <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-400/30 text-xs font-bold transition-all">
+                        Sair
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Conteúdo -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
+
+            <!-- PAINEL DO GESTOR -->
+            <section id="managerView" class="hidden space-y-6">
+                <!-- Navegação Gestor -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200">
+                        <button type="button" id="navOrders" onclick="switchManagerTab('orders')" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white">
+                            Ordens de Serviço
+                        </button>
+                        <button type="button" id="navTeam" onclick="switchManagerTab('team')" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">
+                            Equipe e Config
+                        </button>
+                    </div>
+                    <button type="button" onclick="openOsModal()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shadow-lg shadow-sky-600/20 transition-all">
+                        + Programar Nova OS
+                    </button>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p class="text-xs font-bold uppercase text-slate-400">Total Filtrado</p>
+                        <p id="kpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p class="text-xs font-bold uppercase text-amber-500">Programadas</p>
+                        <p id="kpiScheduled" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p class="text-xs font-bold uppercase text-emerald-600">Concluídas</p>
+                        <p id="kpiCompleted" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p class="text-xs font-bold uppercase text-rose-600">Com Pendência</p>
+                        <p id="kpiIssue" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+                    </div>
+                </div>
+
+                <!-- Aba Ordens -->
+                <div id="managerOrdersTab" class="space-y-4">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <input type="date" id="filterDate" onchange="renderManagerOrders()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        <select id="filterInstaller" onchange="renderManagerOrders()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                            <option value="">Todos os instaladores</option>
+                        </select>
+                        <select id="filterStatus" onchange="renderManagerOrders()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                            <option value="">Todos os status</option>
+                            <option value="Programada">Programada</option>
+                            <option value="Concluída">Concluída</option>
+                            <option value="Com Pendência">Com Pendência</option>
+                        </select>
+                        <button type="button" onclick="clearManagerFilters()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                            Limpar Filtros
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="px-4 py-3">OS</th>
+                                    <th class="px-4 py-3">Data</th>
+                                    <th class="px-4 py-3">Cliente / Endereço</th>
+                                    <th class="px-4 py-3">Instalador</th>
+                                    <th class="px-4 py-3">Status</th>
+                                    <th class="px-4 py-3">Baixa / Mídia</th>
+                                    <th class="px-4 py-3 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="managerOrdersBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Aba Equipe e Config -->
+                <div id="managerTeamTab" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                        <h3 class="font-bold text-slate-900 text-base">Instaladores e PINs</h3>
+                        <form onsubmit="addInstaller(event)" class="flex flex-wrap gap-2">
+                            <input type="text" id="newInstallerName" required placeholder="Nome do instalador" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <input type="text" id="newInstallerPin" required placeholder="PIN (ex: 1234)" maxlength="8" class="w-32 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold">Adicionar</button>
+                        </form>
+                        <ul id="installersList" class="divide-y divide-slate-100"></ul>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                        <h3 class="font-bold text-slate-900 text-base">Segurança e Link da Equipe</h3>
+                        <form onsubmit="updateManagerPassword(event)" class="space-y-3">
+                            <label for="newManagerPassword" class="block text-xs font-bold uppercase text-slate-500">Nova Senha do Gestor</label>
+                            <div class="flex gap-2">
+                                <input type="password" id="newManagerPassword" required placeholder="Mínimo 4 caracteres" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold">Salvar</button>
+                            </div>
+                        </form>
+                        <div class="pt-3 border-t border-slate-100 space-y-2">
+                            <p class="text-xs font-bold uppercase text-slate-500">Link Exclusivo do Instalador</p>
+                            <div class="flex gap-2">
+                                <input type="text" id="installerShareLink" readonly class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600">
+                                <button type="button" onclick="copyInstallerLink()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Copiar Link</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PAINEL DO INSTALADOR -->
+            <section id="installerView" class="hidden space-y-5">
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-extrabold text-slate-900 text-lg">Minha Agenda de Ordens</h2>
+                        <p class="text-xs text-slate-500">Apenas suas OS atribuídas são exibidas aqui.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="installerDateFilter" onchange="renderInstallerOrders()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                        <button type="button" onclick="document.getElementById('installerDateFilter').value=''; renderInstallerOrders();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                            Todas as Datas
+                        </button>
+                    </div>
+                </div>
+                <div id="installerOrdersList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Programar / Editar OS -->
+    <div id="modalOs" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 id="modalOsTitle" class="font-bold text-base">Programar Ordem de Serviço</h3>
+                <button type="button" onclick="closeOsModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <form id="osForm" onsubmit="saveOs(event)" class="p-6 space-y-4">
+                <input type="hidden" id="osEditId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="osDate" class="block text-xs font-bold text-slate-600 mb-1">Data *</label>
+                        <input type="date" id="osDate" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                    <div>
+                        <label for="osServiceType" class="block text-xs font-bold text-slate-600 mb-1">Tipo de Serviço</label>
+                        <select id="osServiceType" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                            <option value="Envidraçamento de Varanda">Envidraçamento de Varanda</option>
+                            <option value="Manutenção / Regulagem">Manutenção / Regulagem</option>
+                            <option value="Troca de Roldanas / Vidro">Troca de Roldanas / Vidro</option>
+                            <option value="Medição / Vistoria">Medição / Vistoria</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label for="osClient" class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
+                    <input type="text" id="osClient" required placeholder="Nome do cliente ou condomínio" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label for="osAddress" class="block text-xs font-bold text-slate-600 mb-1">Endereço *</label>
+                    <input type="text" id="osAddress" required placeholder="Rua, número, bairro, apto" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label for="osInstaller" class="block text-xs font-bold text-slate-600 mb-1">Instalador Responsável *</label>
+                    <select id="osInstaller" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+                </div>
+                <div>
+                    <label for="osNotes" class="block text-xs font-bold text-slate-600 mb-1">Observações</label>
+                    <textarea id="osNotes" rows="3" placeholder="Detalhes do vidro, acesso, restrições..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
+                </div>
+                <p id="osFormError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeOsModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold">Salvar OS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Baixa (Concluir OS) -->
+    <div id="modalComplete" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-emerald-700 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base">Dar Baixa — Concluir OS</h3>
+                <button type="button" onclick="closeCompleteModal()" class="text-emerald-100 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <form onsubmit="submitCompleteOs(event)" class="p-6 space-y-4">
+                <div>
+                    <label for="receiverName" class="block text-xs font-bold text-slate-600 mb-1">Nome de quem recebeu *</label>
+                    <input type="text" id="receiverName" required placeholder="Ex: Maria / Síndico" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label for="completePhotoInput" class="block text-xs font-semibold text-slate-600 mb-1">Fotos da Instalação (múltiplas)</label>
+                    <input type="file" id="completePhotoInput" accept="image/*" multiple capture="environment" onchange="handleMediaSelected(event, 'complete', 'photo')" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                    <div id="completePhotoPreviewWrap" class="hidden mt-2 space-y-2">
+                        <div id="completePhotoPreviewGrid" class="grid grid-cols-3 gap-2"></div>
+                        <button type="button" onclick="clearSelectedMedia('complete', 'photo')" class="text-xs font-bold text-rose-600 hover:underline">Limpar fotos</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="completeVideoInput" class="block text-xs font-semibold text-slate-600 mb-1">Vídeos da Instalação (opcional)</label>
+                    <input type="file" id="completeVideoInput" accept="video/*" multiple capture="environment" onchange="handleMediaSelected(event, 'complete', 'video')" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+                    <div id="completeVideoPreviewWrap" class="hidden mt-2 space-y-2">
+                        <div id="completeVideoPreviewList" class="space-y-1.5"></div>
+                        <button type="button" onclick="clearSelectedMedia('complete', 'video')" class="text-xs font-bold text-rose-600 hover:underline">Limpar vídeos</button>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeCompleteModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-600">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Confirmar Baixa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Pendência -->
+    <div id="modalIssue" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-rose-700 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base">Registrar Pendência</h3>
+                <button type="button" onclick="closeIssueModal()" class="text-rose-100 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+            <form onsubmit="submitIssueOs(event)" class="p-6 space-y-4">
+                <div>
+                    <label for="issueReason" class="block text-xs font-bold text-slate-600 mb-1">Motivo da Pendência *</label>
+                    <textarea id="issueReason" rows="3" required placeholder="Descreva o que impediu a conclusão..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
+                </div>
+                <div>
+                    <label for="issuePhotoInput" class="block text-xs font-semibold text-slate-600 mb-1">Fotos da Pendência (múltiplas)</label>
+                    <input type="file" id="issuePhotoInput" accept="image/*" multiple capture="environment" onchange="handleMediaSelected(event, 'issue', 'photo')" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100">
+                    <div id="issuePhotoPreviewWrap" class="hidden mt-2 space-y-2">
+                        <div id="issuePhotoPreviewGrid" class="grid grid-cols-3 gap-2"></div>
+                        <button type="button" onclick="clearSelectedMedia('issue', 'photo')" class="text-xs font-bold text-rose-600 hover:underline">Limpar fotos</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="issueVideoInput" class="block text-xs font-semibold text-slate-600 mb-1">Vídeos da Pendência (opcional)</label>
+                    <input type="file" id="issueVideoInput" accept="video/*" multiple capture="environment" onchange="handleMediaSelected(event, 'issue', 'video')" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+                    <div id="issueVideoPreviewWrap" class="hidden mt-2 space-y-2">
+                        <div id="issueVideoPreviewList" class="space-y-1.5"></div>
+                        <button type="button" onclick="clearSelectedMedia('issue', 'video')" class="text-xs font-bold text-rose-600 hover:underline">Limpar vídeos</button>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeIssueModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-600">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Salvar Pendência</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Lightbox (Fotos e Vídeos) -->
+    <div id="modalLightbox" class="fixed inset-0 z-[70] hidden bg-slate-950/90 flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-2xl max-w-3xl w-full overflow-hidden border border-slate-700 flex flex-col">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-800 gap-3">
+                <div class="min-w-0">
+                    <span id="lightboxTitle" class="text-sm font-bold text-white block truncate"></span>
+                    <span id="lightboxCounter" class="text-[11px] text-slate-400"></span>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a id="lightboxExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-sky-400 hover:underline">Abrir no Drive</a>
+                    <button type="button" onclick="closeLightbox()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-950 flex items-center justify-center relative min-h-[260px]">
+                <button type="button" id="lightboxPrevBtn" onclick="stepLightbox(-1)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-700 flex items-center justify-center text-lg">&lsaquo;</button>
+                <img id="lightboxImage" src="" alt="Comprovante ampliado" onerror="handleLightboxMediaError()" class="max-h-[68vh] w-auto rounded-xl object-contain">
+                <video id="lightboxVideo" src="" controls playsinline preload="metadata" onerror="handleLightboxMediaError()" class="hidden max-h-[68vh] w-full rounded-xl bg-black"></video>
+                <iframe id="lightboxFrame" src="" allow="autoplay" allowfullscreen class="hidden w-full h-[68vh] rounded-xl bg-black border-0"></iframe>
+                <div id="lightboxFallbackBox" class="hidden text-center space-y-3 py-8 px-4">
+                    <p class="text-sm text-slate-300">Não foi possível reproduzir este arquivo diretamente aqui.</p>
+                    <a id="lightboxFallbackLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-block px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">Abrir arquivo no Google Drive</a>
+                </div>
+                <button type="button" id="lightboxNextBtn" onclick="stepLightbox(1)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-700 flex items-center justify-center text-lg">&rsaquo;</button>
+            </div>
+            <div id="lightboxThumbs" class="px-4 py-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2 overflow-x-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        const SHEETS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzOt82nTO5t8BI5jOudItF3-ZVHHXYLyoeIRxOrRUaviEKS9zj1V5w7vfENrcjhPMvyDA/exec';
+        const STORAGE_ORDERS = 'guaravidros_orders_v1';
+        const STORAGE_INSTALLERS = 'guaravidros_installers_v1';
+        const STORAGE_MANAGER_PASS = 'guaravidros_manager_pass_v1';
+        const STORAGE_SESSION = 'guaravidros_session_v1';
+
+        const DEFAULT_INSTALLERS = [
+            { name: 'Marcos Silva', pin: '1234' },
+            { name: 'Juliano Ramos', pin: '1234' },
+            { name: 'Felipe Souza', pin: '1234' }
+        ];
+
+        let orders = [];
+        let installers = [];
+        let managerPassword = '';
+        let currentSession = null;
+        let activeModalOsId = null;
+        let pollTimer = null;
+        let pendingMedia = {
+            complete: { photos: [], videos: [] },
+            issue: { photos: [], videos: [] }
+        };
+        let lightboxState = {
+            osId: null,
+            mediaType: 'photo',
+            index: 0,
+            items: [],
+            fallbackTried: false
+        };
+
+        window.handleLogoError = function (img) {
+            if (!img || img.dataset.exhausted === '1') return;
+            let list = [];
+            try { list = JSON.parse(img.dataset.fallbacks || '[]'); } catch (_) {}
+            const idx = Number(img.dataset.fallbackIdx || '0');
+            if (idx < list.length) {
+                img.dataset.fallbackIdx = String(idx + 1);
+                img.src = list[idx];
+            } else {
+                img.dataset.exhausted = '1';
+                img.style.display = 'none';
+            }
+        };
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function normalizeDateISO(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                return d.toISOString().slice(0, 10);
+            }
+            return s.slice(0, 10);
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toastInner');
+            const text = document.getElementById('toastText');
+            text.textContent = message;
+            inner.className = 'px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white flex items-center gap-2 ' +
+                (type === 'error' ? 'bg-rose-600' : 'bg-slate-900');
+            toast.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        function readJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function writeJSON(key, val) {
+            try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+        }
+
+        function populateInstallerSelects() {
+            const loginSel = document.getElementById('loginInstallerSelect');
+            const filterSel = document.getElementById('filterInstaller');
+            const osSel = document.getElementById('osInstaller');
+            const prevLogin = loginSel ? loginSel.value : '';
+            const prevFilter = filterSel ? filterSel.value : '';
+            const prevOs = osSel ? osSel.value : '';
+
+            if (loginSel) {
+                loginSel.innerHTML = '<option value="">Selecione seu nome...</option>' +
+                    installers.map(i => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)}</option>`).join('');
+                if (prevLogin) loginSel.value = prevLogin;
+            }
+            if (filterSel) {
+                filterSel.innerHTML = '<option value="">Todos os instaladores</option>' +
+                    installers.map(i => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)}</option>`).join('');
+                if (prevFilter) filterSel.value = prevFilter;
+            }
+            if (osSel) {
+                osSel.innerHTML = '<option value="">Selecione o instalador...</option>' +
+                    installers.map(i => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)}</option>`).join('');
+                if (prevOs) osSel.value = prevOs;
+            }
+        }
+
+        function setSyncStatus(connected, label) {
+            const pill = document.getElementById('syncStatusPill');
+            const text = document.getElementById('syncStatusText');
+            if (!pill || !text) return;
+            text.textContent = label || (connected ? 'Planilha Conectada' : 'Modo Local');
+            pill.className = connected
+                ? 'text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 flex items-center gap-1.5'
+                : 'text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/30 flex items-center gap-1.5';
+        }
+
+        async function postToSheets(payload) {
+            if (!SHEETS_WEBAPP_URL) return;
+            try {
+                await fetch(SHEETS_WEBAPP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                console.warn('Falha ao enviar para Planilha:', err);
+            }
+        }
+
+        async function fetchFromSheets(silent) {
+            if (!SHEETS_WEBAPP_URL) return;
+            try {
+                const res = await fetch(SHEETS_WEBAPP_URL + '?t=' + Date.now(), { cache: 'no-store' });
+                const data = await res.json();
+                if (!data || !data.ok) return;
+
+                if (Array.isArray(data.orders)) {
+                    orders = data.orders.map(o => Object.assign({}, o, {
+                        date: normalizeDateISO(o.date),
+                        photos: Array.isArray(o.photos) ? o.photos : [],
+                        videos: Array.isArray(o.videos) ? o.videos : []
+                    }));
+                    writeJSON(STORAGE_ORDERS, orders);
+                }
+                if (Array.isArray(data.installers) && data.installers.length) {
+                    installers = data.installers;
+                    writeJSON(STORAGE_INSTALLERS, installers);
+                }
+                if (data.managerPassword) {
+                    managerPassword = String(data.managerPassword);
+                    try { localStorage.setItem(STORAGE_MANAGER_PASS, managerPassword); } catch (_) {}
+                }
+
+                populateInstallerSelects();
+                setSyncStatus(true, 'Planilha Conectada');
+                if (currentSession) {
+                    if (currentSession.role === 'manager') renderManagerOrders();
+                    else renderInstallerOrders();
+                }
+                if (!silent) showToast('Dados atualizados da planilha!', 'success');
+            } catch (_) {
+                setSyncStatus(false, 'Modo Local');
+            }
+        }
+
+        window.manualSyncNow = function () {
+            fetchFromSheets(false);
+        };
+
+        async function syncOrderToCloud(os, mediaUploads) {
+            if (!os || !os.id) return;
+            const safeOrder = Object.assign({}, os);
+            safeOrder.photos = (Array.isArray(safeOrder.photos) ? safeOrder.photos : [])
+                .filter(p => p && (p.id || p.url || p.viewUrl || (p.previewUrl && !String(p.previewUrl).startsWith('blob:') && !String(p.previewUrl).startsWith('data:'))));
+            safeOrder.videos = (Array.isArray(safeOrder.videos) ? safeOrder.videos : [])
+                .filter(v => v && (v.id || v.url || v.viewUrl || (v.previewUrl && !String(v.previewUrl).startsWith('blob:') && !String(v.previewUrl).startsWith('data:'))));
+
+            if (safeOrder.photoUrl && (safeOrder.photoUrl.length > 45000 || String(safeOrder.photoUrl).startsWith('blob:') || String(safeOrder.photoUrl).startsWith('data:'))) {
+                safeOrder.photoUrl = safeOrder.photos[0]
+                    ? (safeOrder.photos[0].previewUrl || safeOrder.photos[0].viewUrl || safeOrder.photos[0].url || '')
+                    : '';
+            }
+            await postToSheets({
+                action: 'upsertOrder',
+                order: safeOrder,
+                mediaUploads: Array.isArray(mediaUploads) ? mediaUploads : []
+            });
+        }
+
+        window.switchLoginTab = function (tab) {
+            const isInst = tab === 'installer';
+            document.getElementById('tabInstaller').className = isInst
+                ? 'py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all'
+                : 'py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+            document.getElementById('tabManager').className = !isInst
+                ? 'py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all'
+                : 'py-2.5 text-sm font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+            document.getElementById('installerLoginForm').classList.toggle('hidden', !isInst);
+            document.getElementById('managerLoginForm').classList.toggle('hidden', isInst);
+        };
+
+        window.handleInstallerLogin = function (e) {
+            e.preventDefault();
+            const name = document.getElementById('loginInstallerSelect').value;
+            const pin = document.getElementById('loginInstallerPin').value.trim();
+            const errEl = document.getElementById('installerLoginError');
+            const found = installers.find(i => i.name.trim().toLowerCase() === name.trim().toLowerCase());
+            if (!found || String(found.pin) !== pin) {
+                errEl.textContent = 'Instalador ou PIN inválido.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+            currentSession = { role: 'installer', name: found.name };
+            writeJSON(STORAGE_SESSION, currentSession);
+            enterApp();
+        };
+
+        window.handleManagerLogin = function (e) {
+            e.preventDefault();
+            const pass = document.getElementById('loginManagerPassword').value;
+            const errEl = document.getElementById('managerLoginError');
+            if (pass !== managerPassword) {
+                errEl.textContent = 'Senha do gestor incorreta.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+            currentSession = { role: 'manager', name: 'Gestor' };
+            writeJSON(STORAGE_SESSION, currentSession);
+            enterApp();
+        };
+
+        window.logoutUser = function () {
+            currentSession = null;
+            localStorage.removeItem(STORAGE_SESSION);
+            document.getElementById('appShell').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+        };
+
+        function enterApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appShell').classList.remove('hidden');
+            const badge = document.getElementById('roleBadge');
+            const sub = document.getElementById('userSubtitle');
+
+            if (currentSession.role === 'manager') {
+                badge.textContent = 'GESTOR';
+                sub.textContent = 'Painel administrativo e programação';
+                document.getElementById('managerView').classList.remove('hidden');
+                document.getElementById('installerView').classList.add('hidden');
+                updateShareLink();
+                renderTeamList();
+                renderManagerOrders();
+            } else {
+                badge.textContent = 'INSTALADOR';
+                sub.textContent = currentSession.name;
+                document.getElementById('managerView').classList.add('hidden');
+                document.getElementById('installerView').classList.remove('hidden');
+                renderInstallerOrders();
+            }
+        }
+
+        window.switchManagerTab = function (tab) {
+            const isOrders = tab === 'orders';
+            document.getElementById('managerOrdersTab').classList.toggle('hidden', !isOrders);
+            document.getElementById('managerTeamTab').classList.toggle('hidden', isOrders);
+            document.getElementById('navOrders').className = isOrders
+                ? 'px-4 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white'
+                : 'px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100';
+            document.getElementById('navTeam').className = !isOrders
+                ? 'px-4 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white'
+                : 'px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100';
+        };
+
+        function statusBadge(status) {
+            if (status === 'Concluída') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Concluída</span>';
+            if (status === 'Com Pendência') return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Com Pendência</span>';
+            return '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Programada</span>';
+        }
+
+        window.clearManagerFilters = function () {
+            document.getElementById('filterDate').value = '';
+            document.getElementById('filterInstaller').value = '';
+            document.getElementById('filterStatus').value = '';
+            renderManagerOrders();
+        };
+
+        function renderManagerOrders() {
+            const fDate = normalizeDateISO(document.getElementById('filterDate').value);
+            const fInst = document.getElementById('filterInstaller').value;
+            const fStatus = document.getElementById('filterStatus').value;
+
+            const filtered = orders.filter(o => {
+                const normDate = normalizeDateISO(o.date);
+                if (fDate && normDate !== fDate) return false;
+                if (fInst && String(o.installer || '').trim().toLowerCase() !== fInst.trim().toLowerCase()) return false;
+                if (fStatus && o.status !== fStatus) return false;
+                return true;
+            });
+
+            document.getElementById('kpiTotal').textContent = filtered.length;
+            document.getElementById('kpiScheduled').textContent = filtered.filter(o => o.status === 'Programada').length;
+            document.getElementById('kpiCompleted').textContent = filtered.filter(o => o.status === 'Concluída').length;
+            document.getElementById('kpiIssue').textContent = filtered.filter(o => o.status === 'Com Pendência').length;
+
+            const tbody = document.getElementById('managerOrdersBody');
+            tbody.innerHTML = '';
+
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Nenhuma ordem encontrada.</td></tr>';
+                return;
+            }
+
+            filtered.forEach(os => {
+                const normDate = normalizeDateISO(os.date);
+                const info = os.status === 'Concluída'
+                    ? `Recebido por: ${escapeHtml(os.receiverName || '-')} (${escapeHtml(os.completedAt || '')})`
+                    : os.status === 'Com Pendência'
+                        ? escapeHtml(os.issueReason || '')
+                        : escapeHtml(os.serviceType || '');
+
+                const photoCount = (os.photos && os.photos.length) || (os.photoUrl ? 1 : 0);
+                const videoCount = (os.videos && os.videos.length) || 0;
+
+                const photoBtn = photoCount
+                    ? `<button type="button" onclick="openLightbox('${escapeHtml(os.id)}', 'photo', 0)" class="ml-2 text-xs font-bold text-sky-600 hover:underline">Fotos (${photoCount})</button>`
+                    : '';
+                const videoBtn = videoCount
+                    ? `<button type="button" onclick="openLightbox('${escapeHtml(os.id)}', 'video', 0)" class="ml-2 text-xs font-bold text-indigo-600 hover:underline">Vídeos (${videoCount})</button>`
+                    : '';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition-colors';
+                tr.innerHTML =
+                    `<td class="px-4 py-3 font-mono text-xs font-bold text-slate-700">${escapeHtml(os.id)}</td>` +
+                    `<td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(normDate)}</td>` +
+                    `<td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(os.client)}</div><div class="text-xs text-slate-500">${escapeHtml(os.address)}</div></td>` +
+                    `<td class="px-4 py-3 text-xs text-slate-700">${escapeHtml(os.installer)}</td>` +
+                    `<td class="px-4 py-3">${statusBadge(os.status)}</td>` +
+                    `<td class="px-4 py-3 text-xs text-slate-600">${info}${photoBtn}${videoBtn}</td>` +
+                    `<td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">` +
+                        `<button type="button" onclick="openOsModal('${escapeHtml(os.id)}')" class="text-xs font-bold text-sky-600 hover:underline">Editar</button>` +
+                        `<button type="button" onclick="deleteOs('${escapeHtml(os.id)}')" class="text-xs font-bold text-rose-600 hover:underline">Excluir</button>` +
+                    `</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderInstallerOrders() {
+            const fDate = normalizeDateISO(document.getElementById('installerDateFilter').value);
+            const myName = String((currentSession && currentSession.name) || '').trim().toLowerCase();
+            const mine = orders.filter(o => {
+                if (String(o.installer || '').trim().toLowerCase() !== myName) return false;
+                if (fDate && normalizeDateISO(o.date) !== fDate) return false;
+                return true;
+            });
+
+            const container = document.getElementById('installerOrdersList');
+            container.innerHTML = '';
+
+            if (!mine.length) {
+                container.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">Nenhuma ordem programada para você.</div>';
+                return;
+            }
+
+            mine.forEach(os => {
+                const photoCount = (os.photos && os.photos.length) || (os.photoUrl ? 1 : 0);
+                const videoCount = (os.videos && os.videos.length) || 0;
+                const mediaLinks = [];
+                if (photoCount) mediaLinks.push(`<button type="button" onclick="openLightbox('${escapeHtml(os.id)}', 'photo', 0)" class="text-xs font-bold text-sky-600 hover:underline">Ver fotos (${photoCount})</button>`);
+                if (videoCount) mediaLinks.push(`<button type="button" onclick="openLightbox('${escapeHtml(os.id)}', 'video', 0)" class="text-xs font-bold text-indigo-600 hover:underline">Ver vídeos (${videoCount})</button>`);
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3';
+                card.innerHTML =
+                    `<div class="flex items-start justify-between gap-2">` +
+                        `<div><span class="font-mono text-xs font-bold text-slate-400">${escapeHtml(os.id)} • ${escapeHtml(normalizeDateISO(os.date))}</span><h3 class="font-bold text-slate-900 text-base">${escapeHtml(os.client)}</h3></div>` +
+                        statusBadge(os.status) +
+                    `</div>` +
+                    `<p class="text-sm text-slate-600">${escapeHtml(os.address)}</p>` +
+                    `<p class="text-xs font-semibold text-sky-700">${escapeHtml(os.serviceType || '')}</p>` +
+                    (os.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl">${escapeHtml(os.notes)}</p>` : '') +
+                    (os.status === 'Concluída' ? `<p class="text-xs text-emerald-700 font-semibold">Recebido por: ${escapeHtml(os.receiverName || '')} às ${escapeHtml(os.completedAt || '')}</p>` : '') +
+                    (os.status === 'Com Pendência' ? `<p class="text-xs text-rose-700 font-semibold">Pendência: ${escapeHtml(os.issueReason || '')}</p>` : '') +
+                    (mediaLinks.length ? `<div class="flex flex-wrap gap-3">${mediaLinks.join('')}</div>` : '') +
+                    `<div class="pt-2 flex gap-2">` +
+                        `<button type="button" onclick="openCompleteModal('${escapeHtml(os.id)}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Dar Baixa</button>` +
+                        `<button type="button" onclick="openIssueModal('${escapeHtml(os.id)}')" class="flex-1 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Pendência</button>` +
+                    `</div>`;
+                container.appendChild(card);
+            });
+        }
+
+        window.openOsModal = function (id) {
+            populateInstallerSelects();
+            const errEl = document.getElementById('osFormError');
+            errEl.classList.add('hidden');
+            if (id) {
+                const os = orders.find(o => o.id === id);
+                if (!os) return;
+                document.getElementById('modalOsTitle').textContent = 'Editar Ordem de Serviço';
+                document.getElementById('osEditId').value = os.id;
+                document.getElementById('osDate').value = normalizeDateISO(os.date);
+                document.getElementById('osServiceType').value = os.serviceType || 'Envidraçamento de Varanda';
+                document.getElementById('osClient').value = os.client || '';
+                document.getElementById('osAddress').value = os.address || '';
+                document.getElementById('osInstaller').value = os.installer || '';
+                document.getElementById('osNotes').value = os.notes || '';
+            } else {
+                document.getElementById('modalOsTitle').textContent = 'Programar Nova OS';
+                document.getElementById('osEditId').value = '';
+                document.getElementById('osDate').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('osClient').value = '';
+                document.getElementById('osAddress').value = '';
+                document.getElementById('osNotes').value = '';
+            }
+            document.getElementById('modalOs').classList.remove('hidden');
+        };
+
+        window.closeOsModal = function () {
+            document.getElementById('modalOs').classList.add('hidden');
+        };
+
+        window.saveOs = function (e) {
+            e.preventDefault();
+            const editId = document.getElementById('osEditId').value;
+            const dateVal = normalizeDateISO(document.getElementById('osDate').value);
+            const client = document.getElementById('osClient').value.trim();
+            const address = document.getElementById('osAddress').value.trim();
+            const installer = document.getElementById('osInstaller').value;
+            const serviceType = document.getElementById('osServiceType').value;
+            const notes = document.getElementById('osNotes').value.trim();
+            const errEl = document.getElementById('osFormError');
+
+            if (!dateVal || !client || !address || !installer) {
+                errEl.textContent = 'Preencha data, cliente, endereço e instalador.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            let target;
+            if (editId) {
+                target = orders.find(o => o.id === editId);
+                if (target) {
+                    target.date = dateVal;
+                    target.client = client;
+                    target.address = address;
+                    target.installer = installer;
+                    target.serviceType = serviceType;
+                    target.notes = notes;
+                    target.updatedAt = Date.now();
+                }
+            } else {
+                const nextNum = orders.length + 1;
+                target = {
+                    id: 'OS-' + String(Date.now()).slice(-4) + '-' + nextNum,
+                    date: dateVal,
+                    client: client,
+                    address: address,
+                    installer: installer,
+                    serviceType: serviceType,
+                    notes: notes,
+                    status: 'Programada',
+                    receiverName: '',
+                    completedAt: '',
+                    issueReason: '',
+                    photoUrl: '',
+                    photos: [],
+                    videos: [],
+                    deleted: 'false',
+                    updatedAt: Date.now()
+                };
+                orders.unshift(target);
+            }
+
+            writeJSON(STORAGE_ORDERS, orders);
+            if (target) syncOrderToCloud(target, []);
+            closeOsModal();
+            renderManagerOrders();
+            showToast('Ordem de serviço salva!', 'success');
+        };
+
+        window.deleteOs = function (id) {
+            orders = orders.filter(o => o.id !== id);
+            writeJSON(STORAGE_ORDERS, orders);
+            postToSheets({ action: 'deleteOrder', id: id });
+            renderManagerOrders();
+            showToast('OS excluída.', 'success');
+        };
+
+        function compressImageFile(file, callback) {
+            try {
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    const img = new Image();
+                    img.onload = function () {
+                        const maxDim = 900;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+                        callback({
+                            previewUrl: dataUrl,
+                            base64: dataUrl.split(',')[1] || '',
+                            mimeType: 'image/jpeg',
+                            ext: 'jpg'
+                        });
+                    };
+                    img.onerror = () => callback(null);
+                    img.src = ev.target.result;
+                };
+                reader.onerror = () => callback(null);
+                reader.readAsDataURL(file);
+            } catch (_) {
+                callback(null);
+            }
+        }
+
+        function readVideoFile(file, callback) {
+            try {
+                if (file.size > 18 * 1024 * 1024) {
+                    showToast('Vídeo muito grande (máx. 18 MB).', 'error');
+                    callback(null);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    const dataUrl = String(ev.target.result || '');
+                    callback({
+                        name: file.name || 'video.mp4',
+                        previewUrl: URL.createObjectURL(file),
+                        base64: dataUrl.split(',')[1] || '',
+                        mimeType: file.type || 'video/mp4',
+                        ext: (file.name && file.name.split('.').pop()) || 'mp4'
+                    });
+                };
+                reader.onerror = () => callback(null);
+                reader.readAsDataURL(file);
+            } catch (_) {
+                callback(null);
+            }
+        }
+
+        function renderMediaPreviews(kind) {
+            const state = pendingMedia[kind];
+            const pWrap = document.getElementById(kind + 'PhotoPreviewWrap');
+            const pGrid = document.getElementById(kind + 'PhotoPreviewGrid');
+            if (pWrap && pGrid) {
+                pGrid.innerHTML = '';
+                if (state.photos.length) {
+                    state.photos.forEach((item, idx) => {
+                        const box = document.createElement('div');
+                        box.className = 'relative';
+                        box.innerHTML =
+                            `<img src="${item.previewUrl}" class="w-full h-24 object-cover rounded-lg border border-slate-200">` +
+                            `<button type="button" onclick="removePendingMedia('${kind}', 'photo', ${idx})" class="absolute top-1 right-1 bg-slate-900/75 text-white text-[10px] rounded-full w-5 h-5">✕</button>`;
+                        pGrid.appendChild(box);
+                    });
+                    pWrap.classList.remove('hidden');
+                } else {
+                    pWrap.classList.add('hidden');
+                }
+            }
+
+            const vWrap = document.getElementById(kind + 'VideoPreviewWrap');
+            const vList = document.getElementById(kind + 'VideoPreviewList');
+            if (vWrap && vList) {
+                vList.innerHTML = '';
+                if (state.videos.length) {
+                    state.videos.forEach((item, idx) => {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs';
+                        row.innerHTML =
+                            `<span class="truncate font-medium text-slate-700">${escapeHtml(item.name || ('Vídeo ' + (idx + 1)))}</span>` +
+                            `<button type="button" onclick="removePendingMedia('${kind}', 'video', ${idx})" class="text-rose-600 font-bold ml-2">✕</button>`;
+                        vList.appendChild(row);
+                    });
+                    vWrap.classList.remove('hidden');
+                } else {
+                    vWrap.classList.add('hidden');
+                }
+            }
+        }
+
+        window.handleMediaSelected = function (event, kind, mediaType) {
+            const files = Array.prototype.slice.call(event.target.files || []);
+            files.forEach(file => {
+                if (mediaType === 'photo') {
+                    compressImageFile(file, item => {
+                        if (!item) return;
+                        pendingMedia[kind].photos.push(item);
+                        renderMediaPreviews(kind);
+                    });
+                } else {
+                    readVideoFile(file, item => {
+                        if (!item) return;
+                        pendingMedia[kind].videos.push(item);
+                        renderMediaPreviews(kind);
+                    });
+                }
+            });
+        };
+
+        window.removePendingMedia = function (kind, mediaType, idx) {
+            if (mediaType === 'photo') pendingMedia[kind].photos.splice(idx, 1);
+            else pendingMedia[kind].videos.splice(idx, 1);
+            renderMediaPreviews(kind);
+        };
+
+        window.clearSelectedMedia = function (kind, mediaType) {
+            if (!mediaType || mediaType === 'photo') {
+                pendingMedia[kind].photos = [];
+                const pInput = document.getElementById(kind + 'PhotoInput');
+                if (pInput) pInput.value = '';
+            }
+            if (!mediaType || mediaType === 'video') {
+                pendingMedia[kind].videos = [];
+                const vInput = document.getElementById(kind + 'VideoInput');
+                if (vInput) vInput.value = '';
+            }
+            renderMediaPreviews(kind);
+        };
+
+        window.openCompleteModal = function (id) {
+            activeModalOsId = id;
+            clearSelectedMedia('complete');
+            document.getElementById('receiverName').value = '';
+            document.getElementById('modalComplete').classList.remove('hidden');
+        };
+
+        window.closeCompleteModal = function () {
+            activeModalOsId = null;
+            document.getElementById('modalComplete').classList.add('hidden');
+        };
+
+        window.submitCompleteOs = function (e) {
+            e.preventDefault();
+            if (!activeModalOsId) return;
+            const receiver = document.getElementById('receiverName').value.trim();
+            const now = new Date();
+            const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            const mediaState = pendingMedia.complete;
+            const uploads = [];
+            mediaState.photos.forEach(p => uploads.push({ type: 'photo', kind: 'baixa', base64: p.base64, mimeType: p.mimeType, ext: p.ext }));
+            mediaState.videos.forEach(v => uploads.push({ type: 'video', kind: 'baixa', base64: v.base64, mimeType: v.mimeType, ext: v.ext }));
+
+            let updated = null;
+            orders = orders.map(o => {
+                if (o.id === activeModalOsId) {
+                    o.status = 'Concluída';
+                    o.receiverName = receiver;
+                    o.completedAt = timeStr;
+                    const persistedPhotos = (o.photos || []).filter(p => p && (p.id || p.url || p.viewUrl));
+                    const persistedVideos = (o.videos || []).filter(v => v && (v.id || v.url || v.viewUrl));
+                    o.photos = persistedPhotos.concat(mediaState.photos.map(p => ({ previewUrl: p.previewUrl, url: p.previewUrl, _localOnly: true })));
+                    o.videos = persistedVideos.concat(mediaState.videos.map(v => ({ previewUrl: v.previewUrl, url: v.previewUrl, _localOnly: true })));
+                    if (mediaState.photos[0]) o.photoUrl = mediaState.photos[0].previewUrl;
+                    o.updatedAt = Date.now();
+                    updated = o;
+                }
+                return o;
+            });
+
+            writeJSON(STORAGE_ORDERS, orders);
+            if (updated) syncOrderToCloud(updated, uploads);
+            closeCompleteModal();
+            renderInstallerOrders();
+            renderManagerOrders();
+            showToast('Baixa registrada com sucesso!', 'success');
+        };
+
+        window.openIssueModal = function (id) {
+            activeModalOsId = id;
+            clearSelectedMedia('issue');
+            document.getElementById('issueReason').value = '';
+            document.getElementById('modalIssue').classList.remove('hidden');
+        };
+
+        window.closeIssueModal = function () {
+            activeModalOsId = null;
+            document.getElementById('modalIssue').classList.add('hidden');
+        };
+
+        window.submitIssueOs = function (e) {
+            e.preventDefault();
+            if (!activeModalOsId) return;
+            const reason = document.getElementById('issueReason').value.trim();
+            const mediaState = pendingMedia.issue;
+            const uploads = [];
+            mediaState.photos.forEach(p => uploads.push({ type: 'photo', kind: 'pendencia', base64: p.base64, mimeType: p.mimeType, ext: p.ext }));
+            mediaState.videos.forEach(v => uploads.push({ type: 'video', kind: 'pendencia', base64: v.base64, mimeType: v.mimeType, ext: v.ext }));
+
+            let updated = null;
+            orders = orders.map(o => {
+                if (o.id === activeModalOsId) {
+                    o.status = 'Com Pendência';
+                    o.issueReason = reason;
+                    const persistedPhotos = (o.photos || []).filter(p => p && (p.id || p.url || p.viewUrl));
+                    const persistedVideos = (o.videos || []).filter(v => v && (v.id || v.url || v.viewUrl));
+                    o.photos = persistedPhotos.concat(mediaState.photos.map(p => ({ previewUrl: p.previewUrl, url: p.previewUrl, _localOnly: true })));
+                    o.videos = persistedVideos.concat(mediaState.videos.map(v => ({ previewUrl: v.previewUrl, url: v.previewUrl, _localOnly: true })));
+                    if (mediaState.photos[0]) o.photoUrl = mediaState.photos[0].previewUrl;
+                    o.updatedAt = Date.now();
+                    updated = o;
+                }
+                return o;
+            });
+
+            writeJSON(STORAGE_ORDERS, orders);
+            if (updated) syncOrderToCloud(updated, uploads);
+            closeIssueModal();
+            renderInstallerOrders();
+            renderManagerOrders();
+            showToast('Pendência registrada!', 'success');
+        };
+
+        window.openLightbox = function (osId, mediaType, idx) {
+            const os = orders.find(o => o.id === osId);
+            if (!os) return;
+
+            const type = mediaType === 'video' ? 'video' : 'photo';
+            let list = type === 'video' ? (os.videos || []) : (os.photos || []);
+
+            if (!list.length && type === 'photo' && os.photoUrl) {
+                list = [{ previewUrl: os.photoUrl, url: os.photoUrl, name: 'Foto principal' }];
+            }
+            if (!list.length) return;
+
+            lightboxState = {
+                osId: os.id,
+                mediaType: type,
+                index: Math.max(0, Math.min(idx || 0, list.length - 1)),
+                items: list,
+                fallbackTried: false
+            };
+
+            document.getElementById('lightboxTitle').textContent = `${os.id} • ${os.client} (${type === 'video' ? 'Vídeos' : 'Fotos'})`;
+            renderLightboxSlide();
+            document.getElementById('modalLightbox').classList.remove('hidden');
+        };
+
+        function getDriveFileId(item) {
+            if (!item) return '';
+            if (item.id) return String(item.id);
+            const raw = String(item.url || item.viewUrl || item.previewUrl || '');
+            const m1 = raw.match(/\/d\/([a-zA-Z0-9_-]+)/);
+            if (m1) return m1[1];
+            const m2 = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            return m2 ? m2[1] : '';
+        }
+
+        function buildMediaSources(item, type) {
+            if (!item) return { primary: '', fallback: '', external: '#' };
+            const fileId = getDriveFileId(item);
+            const external = item.url || item.viewUrl || item.previewUrl || (fileId ? `https://drive.google.com/file/d/${fileId}/view` : '#');
+
+            if (type === 'video') {
+                const primary = item._localOnly
+                    ? (item.previewUrl || '')
+                    : (fileId ? `https://drive.google.com/file/d/${fileId}/preview` : (item.previewUrl || external));
+                const fallback = fileId ? `https://drive.google.com/uc?export=download&id=${fileId}` : external;
+                return { primary, fallback, external, fileId };
+            }
+
+            const primary = item._localOnly
+                ? (item.previewUrl || '')
+                : (fileId ? `https://drive.google.com/file/d/${fileId}/preview` : (item.previewUrl || item.viewUrl || external));
+            const fallback = fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600` : external;
+            return { primary, fallback, external, fileId };
+        }
+
+        function renderLightboxSlide() {
+            const imgEl = document.getElementById('lightboxImage');
+            const vidEl = document.getElementById('lightboxVideo');
+            const frameEl = document.getElementById('lightboxFrame');
+            const fallbackBox = document.getElementById('lightboxFallbackBox');
+            const counterEl = document.getElementById('lightboxCounter');
+            const extLink = document.getElementById('lightboxExternalLink');
+            const fallbackLink = document.getElementById('lightboxFallbackLink');
+            const prevBtn = document.getElementById('lightboxPrevBtn');
+            const nextBtn = document.getElementById('lightboxNextBtn');
+            const thumbsEl = document.getElementById('lightboxThumbs');
+
+            const items = lightboxState.items || [];
+            const idx = lightboxState.index || 0;
+            const item = items[idx];
+            const sources = buildMediaSources(item, lightboxState.mediaType);
+
+            lightboxState.fallbackTried = false;
+            fallbackBox.classList.add('hidden');
+            counterEl.textContent = `${idx + 1} de ${items.length}`;
+            extLink.href = sources.external;
+            fallbackLink.href = sources.external;
+
+            const multi = items.length > 1;
+            prevBtn.classList.toggle('hidden', !multi);
+            nextBtn.classList.toggle('hidden', !multi);
+
+            vidEl.pause();
+            imgEl.classList.add('hidden');
+            imgEl.removeAttribute('src');
+            vidEl.classList.add('hidden');
+            vidEl.removeAttribute('src');
+            frameEl.classList.add('hidden');
+            frameEl.removeAttribute('src');
+
+            if (item && item._localOnly) {
+                if (lightboxState.mediaType === 'video') {
+                    vidEl.classList.remove('hidden');
+                    vidEl.src = sources.primary;
+                    vidEl.load();
+                } else {
+                    imgEl.classList.remove('hidden');
+                    imgEl.src = sources.primary;
+                }
+            } else if (sources.fileId) {
+                frameEl.classList.remove('hidden');
+                frameEl.src = `https://drive.google.com/file/d/${sources.fileId}/preview`;
+            } else if (lightboxState.mediaType === 'video') {
+                vidEl.classList.remove('hidden');
+                vidEl.src = sources.primary;
+                vidEl.load();
+            } else {
+                imgEl.classList.remove('hidden');
+                imgEl.src = sources.primary;
+            }
+
+            thumbsEl.innerHTML = '';
+            items.forEach((it, i) => {
+                const s = buildMediaSources(it, lightboxState.mediaType);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => { lightboxState.index = i; renderLightboxSlide(); };
+                btn.className = `shrink-0 rounded-lg overflow-hidden border-2 transition-all ${i === idx ? 'border-sky-400 scale-105' : 'border-slate-700 opacity-70 hover:opacity-100'}`;
+                if (lightboxState.mediaType === 'video' || s.fileId) {
+                    btn.className += ' px-3 py-2 bg-slate-800 text-xs font-bold text-white';
+                    btn.textContent = `${lightboxState.mediaType === 'video' ? 'Vídeo' : 'Foto'} ${i + 1}`;
+                } else {
+                    btn.innerHTML = `<img src="${s.primary}" alt="Miniatura ${i + 1}" class="w-14 h-14 object-cover">`;
+                }
+                thumbsEl.appendChild(btn);
+            });
+        }
+
+        window.stepLightbox = function (delta) {
+            const total = (lightboxState.items || []).length;
+            if (!total) return;
+            lightboxState.index = (lightboxState.index + delta + total) % total;
+            renderLightboxSlide();
+        };
+
+        window.handleLightboxMediaError = function () {
+            const item = lightboxState.items[lightboxState.index];
+            const sources = buildMediaSources(item, lightboxState.mediaType);
+            const imgEl = document.getElementById('lightboxImage');
+            const vidEl = document.getElementById('lightboxVideo');
+            const frameEl = document.getElementById('lightboxFrame');
+            const fallbackBox = document.getElementById('lightboxFallbackBox');
+
+            if (!lightboxState.fallbackTried && sources.fallback && sources.fallback !== sources.primary) {
+                lightboxState.fallbackTried = true;
+                if (lightboxState.mediaType === 'video') {
+                    vidEl.src = sources.fallback;
+                    vidEl.load();
+                } else {
+                    imgEl.src = sources.fallback;
+                }
+                return;
+            }
+
+            imgEl.classList.add('hidden');
+            vidEl.classList.add('hidden');
+            frameEl.classList.add('hidden');
+            fallbackBox.classList.remove('hidden');
+        };
+
+        window.closeLightbox = function () {
+            const vidEl = document.getElementById('lightboxVideo');
+            const frameEl = document.getElementById('lightboxFrame');
+            if (vidEl) vidEl.pause();
+            if (frameEl) frameEl.removeAttribute('src');
+            document.getElementById('modalLightbox').classList.add('hidden');
+        };
+
+        function renderTeamList() {
+            const ul = document.getElementById('installersList');
+            ul.innerHTML = '';
+            installers.forEach((inst, idx) => {
+                const li = document.createElement('li');
+                li.className = 'py-2.5 flex items-center justify-between text-sm';
+                li.innerHTML =
+                    `<div><span class="font-bold text-slate-800">${escapeHtml(inst.name)}</span> <span class="text-xs text-slate-400 ml-2">PIN: ${escapeHtml(inst.pin)}</span></div>` +
+                    `<button type="button" onclick="removeInstaller(${idx})" class="text-xs font-bold text-rose-600 hover:underline">Remover</button>`;
+                ul.appendChild(li);
+            });
+        }
+
+        window.addInstaller = function (e) {
+            e.preventDefault();
+            const name = document.getElementById('newInstallerName').value.trim();
+            const pin = document.getElementById('newInstallerPin').value.trim();
+            if (!name || !pin) return;
+            installers.push({ name, pin });
+            writeJSON(STORAGE_INSTALLERS, installers);
+            postToSheets({ action: 'saveConfig', installers, managerPassword });
+            document.getElementById('newInstallerName').value = '';
+            document.getElementById('newInstallerPin').value = '';
+            populateInstallerSelects();
+            renderTeamList();
+            showToast('Instalador adicionado!', 'success');
+        };
+
+        window.removeInstaller = function (idx) {
+            installers.splice(idx, 1);
+            writeJSON(STORAGE_INSTALLERS, installers);
+            postToSheets({ action: 'saveConfig', installers, managerPassword });
+            populateInstallerSelects();
+            renderTeamList();
+        };
+
+        window.updateManagerPassword = function (e) {
+            e.preventDefault();
+            const nextPass = document.getElementById('newManagerPassword').value.trim();
+            if (nextPass.length < 4) return;
+            managerPassword = nextPass;
+            try { localStorage.setItem(STORAGE_MANAGER_PASS, managerPassword); } catch (_) {}
+            postToSheets({ action: 'saveConfig', installers, managerPassword });
+            document.getElementById('newManagerPassword').value = '';
+            showToast('Senha do gestor atualizada!', 'success');
+        };
+
+        function updateShareLink() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('modo', 'instalador');
+            document.getElementById('installerShareLink').value = url.toString();
+        }
+
+        window.copyInstallerLink = function () {
+            const input = document.getElementById('installerShareLink');
+            if (!input) return;
+            navigator.clipboard?.writeText(input.value).catch(() => {});
+            showToast('Link do instalador copiado!', 'success');
+        };
+
+        function init() {
+            installers = readJSON(STORAGE_INSTALLERS, DEFAULT_INSTALLERS);
+            orders = readJSON(STORAGE_ORDERS, []);
+            managerPassword = localStorage.getItem(STORAGE_MANAGER_PASS) || 'admin123';
+
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('modo') === 'instalador') {
+                document.getElementById('loginTabs').classList.add('hidden');
+                switchLoginTab('installer');
+            }
+
+            populateInstallerSelects();
+            setSyncStatus(Boolean(SHEETS_WEBAPP_URL), SHEETS_WEBAPP_URL ? 'Sincronizando...' : 'Modo Local');
+
+            const savedSession = readJSON(STORAGE_SESSION, null);
+            if (savedSession && savedSession.role) {
+                currentSession = savedSession;
+                enterApp();
+            }
+
+            fetchFromSheets(true);
+            pollTimer = setInterval(() => fetchFromSheets(true), 12000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
